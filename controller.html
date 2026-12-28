@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baaz Snooker Room — Controller</title>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101713;color:#f5f5f0;font:16px Arial,sans-serif;padding:18px}
+main{max-width:760px;margin:auto}.card{background:#1b2821;border:1px solid #385343;border-radius:15px;padding:16px;margin:12px 0}
+h1{font-size:24px;margin:4px 0;color:#d9f99d}h2{font-size:18px;margin:0 0 12px}
+input,button{font:inherit;border-radius:9px;border:1px solid #60796a;padding:12px}
+input{background:#0e1712;color:white;width:100%;margin:5px 0}
+button{background:#d9f99d;color:#152018;font-weight:bold;cursor:pointer;margin:4px}
+button.secondary{background:#314438;color:white}button.danger{background:#7f2929;color:white}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:90px}
+.score{font-size:42px;font-weight:bold;text-align:center}.team{min-width:45%}.muted{color:#b7c7bb;font-size:13px}
+#status{padding:8px;color:#d9f99d}.hidden{display:none}
+</style></head>
+<body><main>
+<h1>BAAZ SNOOKER ROOM</h1><div class="muted">ROAD TO MAHARASHTRA NO.1 · LIVE SCORE CONTROLLER</div>
+<section class="card" id="login">
+<h2>Controller login</h2><input id="email" type="email" placeholder="Controller email">
+<input id="password" type="password" placeholder="Password">
+<button id="loginBtn">Sign in</button><div class="muted">Use the email and password created in Firebase Authentication.</div>
+</section>
+<div id="app" class="hidden">
+<div id="status">Connecting…</div>
+<section class="card"><h2>Match details</h2>
+<div class="row"><input id="leftName" placeholder="Player 1"><input id="rightName" placeholder="Player 2"></div>
+<div class="row"><button id="saveNames">Save player names</button><button class="secondary" id="logout">Sign out</button></div>
+</section>
+<section class="card"><h2>Live frame</h2>
+<div class="row">
+<div class="team"><div id="leftLabel">Player 1</div><div class="score" id="leftScore">0</div>
+<div class="row"><button data-side="left" data-points="1">+1</button><button data-side="left" data-points="2">+2</button><button data-side="left" data-points="3">+3</button><button data-side="left" data-points="4">+4</button></div>
+<div class="row"><button data-side="left" data-points="5">+5</button><button data-side="left" data-points="6">+6</button><button data-side="left" data-points="7">+7</button></div>
+<button class="secondary" data-foul="left">Foul against player 1</button></div>
+<div class="team"><div id="rightLabel">Player 2</div><div class="score" id="rightScore">0</div>
+<div class="row"><button data-side="right" data-points="1">+1</button><button data-side="right" data-points="2">+2</button><button data-side="right" data-points="3">+3</button><button data-side="right" data-points="4">+4</button></div>
+<div class="row"><button data-side="right" data-points="5">+5</button><button data-side="right" data-points="6">+6</button><button data-side="right" data-points="7">+7</button></div>
+<button class="secondary" data-foul="right">Foul against player 2</button></div></div>
+<div class="row"><button id="undo" class="secondary">Undo last action</button><button id="resetFrame" class="danger">Reset frame</button></div>
+</section>
+<section class="card"><h2>Frame result</h2><div class="row"><button id="leftWin">Player 1 wins frame</button><button id="rightWin">Player 2 wins frame</button></div>
+<div class="row"><button id="newFrame" class="secondary">Start next frame</button><button id="resetMatch" class="danger">Reset match</button></div>
+<div class="muted">Frames: <span id="frames">0 – 0</span> · Current break is the running score since the last foul or turn change; use the reset-break buttons when needed.</div>
+<div class="row"><button id="breakLeft" class="secondary">Reset P1 break</button><button id="breakRight" class="secondary">Reset P2 break</button></div>
+<div class="muted">Breaks: <span id="breaks">0 / 0</span> · Fouls: <span id="fouls">0 / 0</span></div>
+</section>
+</div></main>
+<script>
+const firebaseConfig = {
+ apiKey:"AIzaSyArYKkpEsrQ9PHZneGTs8ZzYzyLkLKs9MM",
+ authDomain:"baaz-snooker-room.firebaseapp.com",
+ databaseURL:"https://baaz-snooker-room-default-rtdb.firebaseio.com",
+ projectId:"baaz-snooker-room",
+ storageBucket:"baaz-snooker-room.firebasestorage.app",
+ messagingSenderId:"672326025183",
+ appId:"1:672326025183:web:23b17013deb7b6488cce6a"
+};
+const ALLOWED_UID="sbB12gyZMJaI5CC4NEFuBLXQroW2";
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(), db=firebase.database(), ref=db.ref("scoreboard");
+const initial=()=>({leftName:"Player 1",rightName:"Player 2",leftScore:0,rightScore:0,leftFrames:0,rightFrames:0,leftBreak:0,rightBreak:0,leftFouls:0,rightFouls:0});
+let state=initial(), history=[];
+const $=id=>document.getElementById(id);
+function status(s){$("status").textContent=s}
+function draw(s){state={...initial(),...(s||{})};
+$("leftName").value=state.leftName;$("rightName").value=state.rightName;
+$("leftLabel").textContent=state.leftName;$("rightLabel").textContent=state.rightName;
+$("leftScore").textContent=state.leftScore;$("rightScore").textContent=state.rightScore;
+$("frames").textContent=state.leftFrames+" – "+state.rightFrames;
+$("breaks").textContent=state.leftBreak+" / "+state.rightBreak;
+$("fouls").textContent=state.leftFouls+" / "+state.rightFouls}
+async function save(){await ref.set(state)}
+function snapshot(){history.push({...state});if(history.length>30)history.shift()}
+$("loginBtn").onclick=async()=>{try{const cred=await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);if(cred.user.uid!==ALLOWED_UID){await auth.signOut();throw new Error("This account is not the authorized controller account.");}}catch(e){alert(e.message)}};
+auth.onAuthStateChanged(async user=>{if(user&&user.uid===ALLOWED_UID){$("login").classList.add("hidden");$("app").classList.remove("hidden");status("Signed in · syncing live");const snap=await ref.once("value");if(!snap.exists())await ref.set(initial());ref.on("value",s=>draw(s.val()),e=>status("Sync error: "+e.message));}else{$("app").classList.add("hidden");$("login").classList.remove("hidden");}});
+$("logout").onclick=()=>auth.signOut();
+$("saveNames").onclick=async()=>{snapshot();state.leftName=$("leftName").value.trim()||"Player 1";state.rightName=$("rightName").value.trim()||"Player 2";await save()};
+document.querySelectorAll("[data-side]").forEach(b=>b.onclick=async()=>{snapshot();const side=b.dataset.side,p=Number(b.dataset.points);state[side+"Score"]+=p;state[side+"Break"]+=p;await save()});
+document.querySelectorAll("[data-foul]").forEach(b=>b.onclick=async()=>{snapshot();const against=b.dataset.foul,benefit=against==="left"?"right":"left";state[benefit+"Score"]+=4;state[benefit+"Break"]=0;state[against+"Break"]=0;state[against+"Fouls"]++;await save()});
+$("undo").onclick=async()=>{if(history.length){state=history.pop();await save()}};
+$("resetFrame").onclick=async()=>{if(confirm("Reset the current frame scores?")){snapshot();state.leftScore=state.rightScore=state.leftBreak=state.rightBreak=0;await save()}};
+$("leftWin").onclick=async()=>{snapshot();state.leftFrames++;await save()};
+$("rightWin").onclick=async()=>{snapshot();state.rightFrames++;await save()};
+$("newFrame").onclick=async()=>{snapshot();state.leftScore=state.rightScore=state.leftBreak=state.rightBreak=0;await save()};
+$("resetMatch").onclick=async()=>{if(confirm("Reset all match scores and frame counts?")){snapshot();const names=[state.leftName,state.rightName];state=initial();state.leftName=names[0];state.rightName=names[1];await save()}};
+$("breakLeft").onclick=async()=>{snapshot();state.leftBreak=0;await save()};
+$("breakRight").onclick=async()=>{snapshot();state.rightBreak=0;await save()};
+</script></body></html>
